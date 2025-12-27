@@ -1,0 +1,59 @@
+import numpy as np
+import pandas as pd
+from sklearn.metrics.pairwise import cosine_similarity
+
+
+users = ["User1", "User2", "User3", "User4", "User5"]
+movies = [
+    "Inception", "Interstellar", "Avengers",
+    "Titanic", "Joker", "The Dark Knight"
+]
+
+# Ratings matrix (NaN = not watched)
+ratings_data = {
+    "User1": [5, 4, 5, np.nan, 3, 5],
+    "User2": [4, 5, 4, 3, np.nan, 4],
+    "User3": [5, np.nan, 4, 4, 4, 5],
+    "User4": [np.nan, 4, 5, 5, 4, np.nan],
+    "User5": [3, 4, np.nan, 5, 5, 4]
+}
+
+ratings_df = pd.DataFrame(ratings_data, index=movies)
+
+print("\nMovie Ratings Matrix:")
+print(ratings_df)
+
+
+ratings_filled = ratings_df.fillna(0)
+
+
+
+movie_similarity = cosine_similarity(ratings_filled)
+movie_similarity_df = pd.DataFrame(
+    movie_similarity,
+    index=movies,
+    columns=movies
+)
+
+print("\nMovie Similarity Matrix:")
+print(movie_similarity_df)
+
+
+
+def recommend_movies(movie_name, top_n=3):
+    if movie_name not in movie_similarity_df:
+        return "Movie not found in database"
+    
+    similarity_scores = movie_similarity_df[movie_name]
+    similarity_scores = similarity_scores.sort_values(ascending=False)
+    
+    
+    recommended_movies = similarity_scores.iloc[1:top_n+1]
+    
+    return recommended_movies
+
+
+
+movie_to_recommend = "Inception"
+print(f"\nTop Recommendations for '{movie_to_recommend}':")
+print(recommend_movies(movie_to_recommend))

@@ -1,0 +1,99 @@
+
+
+from faker import Faker
+import random
+import pandas as pd
+import numpy as np
+
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.svm import LinearSVC
+from sklearn.metrics import accuracy_score, precision_score, recall_score, classification_report
+
+
+fake = Faker()
+
+def generate_email(is_spam):
+    spam_phrases = [
+        "Win a free prize now",
+        "Limited time offer",
+        "Congratulations you won",
+        "Claim your reward immediately",
+        "Earn money fast",
+        "Free coupons available",
+        "Urgent action required"
+    ]
+    
+    if is_spam:
+        return random.choice(spam_phrases) + " " + fake.text(max_nb_chars=100)
+    else:
+        return fake.paragraph(nb_sentences=5)
+
+data = []
+
+for _ in range(500):
+    data.append([generate_email(True), "spam"])
+
+for _ in range(500):
+    data.append([generate_email(False), "ham"])
+
+df = pd.DataFrame(data, columns=["email_text", "label"])
+df = df.sample(frac=1).reset_index(drop=True)
+
+print("\nSample Data:")
+print(df.head())
+
+
+
+X = df["email_text"]
+y = df["label"]
+
+vectorizer = TfidfVectorizer(
+    stop_words="english",
+    max_features=3000
+)
+
+X_tfidf = vectorizer.fit_transform(X)
+
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X_tfidf,
+    y,
+    test_size=0.2,
+    random_state=42
+)
+
+
+
+nb_model = MultinomialNB()
+nb_model.fit(X_train, y_train)
+nb_predictions = nb_model.predict(X_test)
+
+print("\n--- Naive Bayes Evaluation ---")
+print("Accuracy :", accuracy_score(y_test, nb_predictions))
+print("Precision:", precision_score(y_test, nb_predictions, pos_label="spam"))
+print("Recall   :", recall_score(y_test, nb_predictions, pos_label="spam"))
+print(classification_report(y_test, nb_predictions))
+
+svm_model = LinearSVC()
+svm_model.fit(X_train, y_train)
+svm_predictions = svm_model.predict(X_test)
+
+print("\n--- SVM Evaluation ---")
+print("Accuracy :", accuracy_score(y_test, svm_predictions))
+print("Precision:", precision_score(y_test, svm_predictions, pos_label="spam"))
+print("Recall   :", recall_score(y_test, svm_predictions, pos_label="spam"))
+print(classification_report(y_test, svm_predictions))
+
+
+
+def predict_email(email_text):
+    email_vector = vectorizer.transform([email_text])
+    prediction = nb_model.predict(email_vector)
+    return prediction[0]
+
+test_email = "Congratulations! You have won a free iPhone. Click now to claim."
+print("\nTest Email Prediction:")
+print("Email:", test_email)
+print("Prediction:", predict_email(test_email))

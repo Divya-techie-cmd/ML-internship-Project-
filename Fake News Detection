@@ -1,0 +1,104 @@
+
+
+import random
+import numpy as np
+import pandas as pd
+from faker import Faker
+
+from sklearn.model_selection import train_test_split
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import PassiveAggressiveClassifier
+from sklearn.svm import LinearSVC
+from sklearn.metrics import accuracy_score, f1_score, classification_report
+fake = Faker()
+np.random.seed(42)
+
+fake_headlines = [
+    "Government bans internet nationwide",
+    "Celebrity found alive after 10 years",
+    "Aliens landed in remote village",
+    "Drinking this cures all diseases",
+    "Miracle pill reduces weight in 3 days"
+]
+
+real_headlines = [
+    "Government announces new education policy",
+    "Stock market closes higher today",
+    "New vaccination drive launched",
+    "Scientists discover new planet",
+    "Supreme Court issues new guidelines"
+]
+
+def generate_news(is_fake):
+    if is_fake:
+        return random.choice(fake_headlines) + " " + fake.text(max_nb_chars=200)
+    else:
+        return random.choice(real_headlines) + " " + fake.text(max_nb_chars=200)
+
+data = []
+
+for _ in range(500):
+    data.append([generate_news(True), "FAKE"])
+
+for _ in range(500):
+    data.append([generate_news(False), "REAL"])
+
+df = pd.DataFrame(data, columns=["text", "label"])
+df = df.sample(frac=1).reset_index(drop=True)
+
+print("\nSample Dataset:")
+print(df.head())
+
+
+X = df["text"]
+y = df["label"]
+
+vectorizer = TfidfVectorizer(
+    stop_words="english",
+    max_df=0.7
+)
+
+X_tfidf = vectorizer.fit_transform(X)
+
+
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X_tfidf, y,
+    test_size=0.2,
+    random_state=42
+)
+
+
+pac_model = PassiveAggressiveClassifier(max_iter=50)
+pac_model.fit(X_train, y_train)
+
+pac_preds = pac_model.predict(X_test)
+
+print("\n--- Passive Aggressive Classifier ---")
+print("Accuracy:", accuracy_score(y_test, pac_preds))
+print("F1 Score:", f1_score(y_test, pac_preds, pos_label="FAKE"))
+print(classification_report(y_test, pac_preds))
+
+
+
+svm_model = LinearSVC()
+svm_model.fit(X_train, y_train)
+
+svm_preds = svm_model.predict(X_test)
+
+print("\n--- Support Vector Machine ---")
+print("Accuracy:", accuracy_score(y_test, svm_preds))
+print("F1 Score:", f1_score(y_test, svm_preds, pos_label="FAKE"))
+print(classification_report(y_test, svm_preds))
+
+
+
+def predict_news(news_text):
+    news_vector = vectorizer.transform([news_text])
+    prediction = pac_model.predict(news_vector)
+    return prediction[0]
+
+test_news = "Scientists confirm a new policy to improve digital education across India."
+print("\nTest News:")
+print(test_news)
+print("Prediction:", predict_news(test_news))

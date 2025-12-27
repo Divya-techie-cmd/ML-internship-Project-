@@ -1,0 +1,182 @@
+
+
+import numpy as np
+import pandas as pd
+import random
+from faker import Faker
+
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelEncoder, StandardScaler
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import (
+    confusion_matrix,
+    classification_report,
+    roc_curve,
+    roc_auc_score
+)
+
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+
+
+fake = Faker()
+np.random.seed(42)
+
+def generate_loan_data(n=1000):
+    data = []
+    for _ in range(n):
+        age = random.randint(21, 60)
+        income = random.randint(20000, 150000)
+        education = random.choice(["Graduate", "Not Graduate"])
+        employment = random.choice(["Salaried", "Self-Employed"])
+        credit_score = random.randint(300, 850)
+        loan_amount = random.randint(50000, 500000)
+        
+        
+        approved = (
+            credit_score > 650 and
+            income > 40000 and
+            age > 23
+        )
+        
+        data.append([
+            age, income, education, employment,
+            credit_score, loan_amount,
+            "Yes" if approved else "No"
+        ])
+        
+    return pd.DataFrame(
+        data,
+        columns=[
+            "Age", "Income", "Education",
+            "Employment", "CreditScore",
+            "LoanAmount", "LoanApproved"
+        ]
+    )
+
+df = generate_loan_data(1000)
+print("\nSample Data:")
+print(df.head())
+
+
+for col in ["Income", "CreditScore"]:
+    df.loc[df.sample(frac=0.05).index, col] = np.nan
+
+df["Income"].fillna(df["Income"].median(), inplace=True)
+df["CreditScore"].fillna(df["CreditScore"].median(), inplace=True)
+
+
+
+encoder = LabelEncoder()
+df["Education"] = encoder.fit_transform(df["Education"])
+df["Employment"] = encoder.fit_transform(df["Employment"])
+df["LoanApproved"] = encoder.fit_transform(df["LoanApproved"])  # Yes=1, No=0
+
+
+
+X = df.drop("LoanApproved", axis=1)
+y = df["LoanApproved"]
+
+
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(X)
+
+
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X_scaled, y,
+    test_size=0.2,
+    random_state=42
+)
+
+
+
+lr_model = LogisticRegression()
+lr_model.fit(X_train, y_train)
+
+lr_preds = lr_model.predict(X_test)
+lr_probs = lr_model.predict_proba(X_test)[:, 1]
+
+print("\n--- Logistic Regression Results ---")
+print(classification_report(y_test, lr_preds))
+
+
+cm_lr = confusion_matrix(y_test, lr_preds)
+sns.heatmap(cm_lr, annot=True, fmt="d", cmap="Blues")
+plt.title("Logistic Regression - Confusion Matrix")
+plt.xlabel("Predicted")
+plt.ylabel("Actual")
+plt.show()
+
+
+fpr_lr, tpr_lr, _ = roc_curve(y_test, lr_probs)
+plt.plot(fpr_lr, tpr_lr, label="Logistic Regression")
+plt.plot([0,1], [0,1], linestyle="--")
+plt.xlabel("False Positive Rate")
+plt.ylabel("True Positive Rate")
+plt.title("ROC Curve - Logistic Regression")
+plt.legend()
+plt.show()
+
+
+
+rf_model = RandomForestClassifier(
+    n_estimators=100,
+    random_state=42
+)
+rf_model.fit(X_train, y_train)
+
+rf_preds = rf_model.predict(X_test)
+rf_probs = rf_model.predict_proba(X_test)[:, 1]
+
+print("\n--- Random Forest Results ---")
+print(classification_report(y_test, rf_preds))
+
+
+cm_rf = confusion_matrix(y_test, rf_preds)
+sns.heatmap(cm_rf, annot=True, fmt="d", cmap="Greens")
+plt.title("Random Forest - Confusion Matrix")
+plt.xlabel("Predicted")
+plt.ylabel("Actual")
+plt.show()
+
+
+fpr_rf, tpr_rf, _ = roc_curve(y_test, rf_probs)
+plt.plot(fpr_rf, tpr_rf, label="Random Forest")
+plt.plot([0,1], [0,1], linestyle="--")
+plt.xlabel("False Positive Rate")
+plt.ylabel("True Positive Rate")
+plt.title("ROC Curve - Random Forest")
+plt.legend()
+plt.show()
+
+
+
+def predict_loan(age, income, education, employment, credit_score, loan_amount):
+    education = 1 if education == "Graduate" else 0
+    employment = 1 if employment == "Self-Employed" else 0
+    
+    user_data = np.array([
+        age, income, education,
+        employment, credit_score,
+        loan_amount
+    ]).reshape(1, -1)
+    
+    user_data_scaled = scaler.transform(user_data)
+    prediction = rf_model.predict(user_data_scaled)
+    
+    return "Loan Approved" if prediction[0] == 1 else "Loan Rejected"
+
+print("\nNew Applicant Prediction:")
+print(
+    predict_loan(
+        age=30,
+        income=75000,
+        education="Graduate",
+        employment="Salaried",
+        credit_score=720,
+        loan_amount=200000
+    )
+)
